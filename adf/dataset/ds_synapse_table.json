@@ -1,0 +1,12 @@
+{
+  "name": "ds_synapse_table",
+  "properties": {
+    "type": "AzureSqlDWTable",
+    "linkedServiceName": { "referenceName": "ls_synapse_dw", "type": "LinkedServiceReference" },
+    "parameters": { "schemaName": { "type": "string" }, "tableName": { "type": "string" } },
+    "typeProperties": {
+      "schema": { "value": "@dataset().schemaName", "type": "Expression" },
+      "table": { "value": "@dataset().tableName", "type": "Expression" }
+    }
+  }
+}

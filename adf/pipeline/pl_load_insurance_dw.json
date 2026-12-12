@@ -1,0 +1,84 @@
+{
+  "name": "pl_load_insurance_dw",
+  "properties": {
+    "description": "Metadata-driven load: copy every active feed listed in etl.feed_control from ADLS into staging, then run the warehouse load (dimensions, facts, data-quality checks). Any failed DQ check fails the pipeline.",
+    "parameters": {
+      "batch_id": { "type": "string", "defaultValue": "manual" }
+    },
+    "activities": [
+      {
+        "name": "LookupActiveFeeds",
+        "type": "Lookup",
+        "policy": { "timeout": "0.00:10:00", "retry": 1, "retryIntervalInSeconds": 30 },
+        "typeProperties": {
+          "source": {
+            "type": "SqlDWSource",
+            "sqlReaderQuery": "SELECT feed_name, source_folder, file_name, target_table FROM etl.feed_control WHERE is_active = 1"
+          },
+          "dataset": {
+            "referenceName": "ds_synapse_table",
+            "type": "DatasetReference",
+            "parameters": { "schemaName": "etl", "tableName": "feed_control" }
+          },
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "ForEachFeed",
+        "type": "ForEach",
+        "dependsOn": [ { "activity": "LookupActiveFeeds", "dependencyConditions": [ "Succeeded" ] } ],
+        "typeProperties": {
+          "items": { "value": "@activity('LookupActiveFeeds').output.value", "type": "Expression" },
+          "isSequential": false,
+          "batchCount": 4,
+          "activities": [
+            {
+              "name": "CopyFeedToStaging",
+              "type": "Copy",
+              "policy": { "timeout": "0.01:00:00", "retry": 2, "retryIntervalInSeconds": 60 },
+              "typeProperties": {
+                "source": { "type": "DelimitedTextSource", "storeSettings": { "type": "AzureBlobFSReadSettings", "recursive": false } },
+                "sink": {
+                  "type": "SqlDWSink",
+                  "allowCopyCommand": true,
+                  "preCopyScript": { "value": "TRUNCATE TABLE @{item().target_table}", "type": "Expression" }
+                },
+                "enableStaging": false
+              },
+              "inputs": [
+                {
+                  "referenceName": "ds_adls_csv",
+                  "type": "DatasetReference",
+                  "parameters": { "folder": "@item().source_folder", "fileName": "@item().file_name" }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "ds_synapse_table",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "schemaName": "@split(item().target_table, '.')[0]",
+                    "tableName": "@split(item().target_table, '.')[1]"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "RunWarehouseLoad",
+        "type": "SqlServerStoredProcedure",
+        "dependsOn": [ { "activity": "ForEachFeed", "dependencyConditions": [ "Succeeded" ] } ],
+        "policy": { "timeout": "0.02:00:00", "retry": 0 },
+        "linkedServiceName": { "referenceName": "ls_synapse_dw", "type": "LinkedServiceReference" },
+        "typeProperties": {
+          "storedProcedureName": "etl.usp_run_daily_load",
+          "storedProcedureParameters": {
+            "batch_id": { "value": { "value": "@pipeline().parameters.batch_id", "type": "Expression" }, "type": "String" }
+          }
+        }
+      }
+    ]
+  }
+}

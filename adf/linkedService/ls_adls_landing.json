@@ -1,0 +1,8 @@
+{
+  "name": "ls_adls_landing",
+  "properties": {
+    "type": "AzureBlobFS",
+    "typeProperties": { "url": "https://<storageaccount>.dfs.core.windows.net" },
+    "description": "ADLS Gen2 landing zone. No key is configured, so the factory's system-assigned managed identity is used (role: Storage Blob Data Reader)."
+  }
+}

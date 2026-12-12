@@ -1,0 +1,8 @@
+{
+  "name": "ls_keyvault",
+  "properties": {
+    "type": "AzureKeyVault",
+    "typeProperties": { "baseUrl": "https://<your-keyvault-name>.vault.azure.net/" },
+    "description": "Secrets live here; the factory's managed identity needs 'get' on secrets. Nothing secret is stored in this repo."
+  }
+}
