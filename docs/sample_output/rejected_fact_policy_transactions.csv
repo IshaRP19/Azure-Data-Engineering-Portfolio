@@ -1,0 +1,2 @@
+txn_id,policy_no,txn_date,txn_type,amount,reject_reasons
+TXN2201000000000,POL00000001,2022-01-13,BOGUS,74120.62,UNKNOWN_TXN_TYPE

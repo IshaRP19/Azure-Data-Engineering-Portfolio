@@ -1,0 +1,37 @@
+// Power BI semantic model measures for the insurance warehouse (views in sql/10_reporting_views.sql or the dw.* tables).
+// Model: facts -> dimensions on the *_key columns (many-to-one, single direction). Mark dw.dim_date as the date table.
+// SCD2 note: facts already point at the dimension version that was valid on the event date, so slicing by dim_policyholder.city
+// shows history "as it was". For "as it is today" use vw_policyholder_current (one row per policyholder).
+
+// ---------------------------------------------------------------- premium
+Premium Due        = SUM ( fact_premiums[due_amount] )
+Premium Collected  = SUM ( fact_premiums[paid_amount] )
+Collection Rate    = DIVIDE ( [Premium Collected], [Premium Due] )
+Premium Outstanding =
+    CALCULATE ( SUM ( fact_premiums[due_amount] ), fact_premiums[premium_status] = "UNPAID" )
+Late Payment %     =
+    DIVIDE ( CALCULATE ( COUNTROWS ( fact_premiums ), fact_premiums[premium_status] = "LATE" ), COUNTROWS ( fact_premiums ) )
+Premium Collected PY = CALCULATE ( [Premium Collected], SAMEPERIODLASTYEAR ( dim_date[full_date] ) )
+Premium Collected YoY % = DIVIDE ( [Premium Collected] - [Premium Collected PY], [Premium Collected PY] )
+
+// ---------------------------------------------------------------- renewals / persistency
+Renewals Due   = COUNTROWS ( fact_renewals )
+Renewals Paid  = CALCULATE ( COUNTROWS ( fact_renewals ), fact_renewals[renewed] = TRUE () )
+Persistency %  = DIVIDE ( [Renewals Paid], [Renewals Due] )
+Persistency % (13th month) =
+    CALCULATE ( [Persistency %], fact_renewals[renewal_year] = 1 )
+Avg Days To Renew = AVERAGEX ( FILTER ( fact_renewals, fact_renewals[renewed] = TRUE () ), fact_renewals[days_to_renew] )
+
+// ---------------------------------------------------------------- claims
+Claims Count     = COUNTROWS ( fact_claims )
+Claimed Amount   = SUM ( fact_claims[claimed_amount] )
+Approved Amount  = SUM ( fact_claims[approved_amount] )
+Claim Approval % = DIVIDE ( CALCULATE ( COUNTROWS ( fact_claims ), fact_claims[is_approved] = TRUE () ), [Claims Count] )
+Claims Ratio     = DIVIDE ( [Approved Amount], [Premium Collected] )   // simplified incurred-claims proxy, not an actuarial loss ratio
+
+// ---------------------------------------------------------------- agents / policyholders
+Active Agents       = DISTINCTCOUNT ( fact_premiums[agent_key] )         // versions: an agent who moved counts once per version
+Active Agents (distinct people) =
+    CALCULATE ( DISTINCTCOUNT ( dim_agent[agent_id] ), TREATAS ( VALUES ( fact_premiums[agent_key] ), dim_agent[agent_sk] ) )
+Policyholders (distinct) =
+    CALCULATE ( DISTINCTCOUNT ( dim_policyholder[policyholder_id] ), TREATAS ( VALUES ( fact_premiums[policyholder_key] ), dim_policyholder[policyholder_sk] ) )
