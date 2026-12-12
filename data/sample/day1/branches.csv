@@ -1,0 +1,13 @@
+branch_code,branch_name,city,region
+BR01,Pune Branch,Pune,West
+BR02,Mumbai Branch,Mumbai,West
+BR03,Nagpur Branch,Nagpur,West
+BR04,Ahmedabad Branch,Ahmedabad,West
+BR05,Bengaluru Branch,Bengaluru,South
+BR06,Chennai Branch,Chennai,South
+BR07,Hyderabad Branch,Hyderabad,South
+BR08,Delhi Branch,Delhi,North
+BR09,Jaipur Branch,Jaipur,North
+BR10,Lucknow Branch,Lucknow,North
+BR11,Kolkata Branch,Kolkata,East
+BR12,Bhubaneswar Branch,Bhubaneswar,East
